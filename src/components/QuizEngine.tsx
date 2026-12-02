@@ -37,7 +37,7 @@ interface QuizEngineProps {
 
 const OPTION_LABELS = ['أ', 'ب', 'ج', 'د'];
 const ENGLISH_LABELS = ['A', 'B', 'C', 'D'];
-const QUESTION_TIME_SECONDS = 15;
+const QUESTION_TIME_SECONDS = 20;
 
 export function QuizEngine({ student, subject, runKey, onComplete, onCancel }: QuizEngineProps) {
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -252,14 +252,14 @@ export function QuizEngine({ student, subject, runKey, onComplete, onCancel }: Q
 
   const timerToneClass = hasAnswered
     ? 'border-slate-200 bg-slate-100 text-slate-700'
-    : timeLeft <= 4
+    : timeLeft <= 5
       ? 'border-red-300 bg-red-50 text-red-700 animate-pulse'
-      : timeLeft <= 7
+      : timeLeft <= 10
         ? 'border-amber-300 bg-amber-50 text-amber-800'
         : 'border-slate-200 bg-slate-50 text-[#0B1F3A]';
 
   const timerBarColor =
-    timeLeft <= 4 ? 'bg-red-600' : timeLeft <= 7 ? 'bg-amber-500' : 'bg-emerald-600';
+    timeLeft <= 5 ? 'bg-red-600' : timeLeft <= 10 ? 'bg-amber-500' : 'bg-emerald-600';
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8 space-y-6">

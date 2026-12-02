@@ -154,7 +154,7 @@ export function HomeDashboard({
                 </div>
 
                 <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#0B1F3A]">
-                  <span>25 سؤالاً · 15 ثانية للسؤال</span>
+                  <span>25 سؤالاً · 20 ثانية للسؤال</span>
                   <span className="inline-flex items-center gap-1 text-amber-700 group-hover:-translate-x-0.5 transition-transform">
                     <span>ابدأ التحدي</span>
                     <ArrowLeft className="h-3.5 w-3.5" />

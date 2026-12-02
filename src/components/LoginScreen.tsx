@@ -217,10 +217,10 @@ export function LoginScreen({ initialProfile, onLogin }: LoginScreenProps) {
             <div className="p-5 sm:p-6">
               <div className="flex items-center gap-2 text-amber-400 mb-2">
                 <Clock3 className="h-4 w-4 shrink-0" />
-                <span className="text-xs font-bold">15 ثانية لكل سؤال</span>
+                <span className="text-xs font-bold">20 ثانية لكل سؤال</span>
               </div>
               <p className="text-xs leading-relaxed text-slate-300">
-                مؤقت تنازلي 15 ثانية لكل سؤال مع تصحيح فوري يوضح الإجابة الصحيحة لحظياً.
+                مؤقت تنازلي 20 ثانية لكل سؤال مع تصحيح فوري يوضح الإجابة الصحيحة لحظياً.
               </p>
             </div>
 
