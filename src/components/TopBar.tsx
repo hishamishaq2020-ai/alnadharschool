@@ -1,4 +1,4 @@
-import { Award, LogOut, ArrowRight } from 'lucide-react';
+import { Award, Home, ArrowRight } from 'lucide-react';
 
 interface TopBarProps {
   mode: 'login' | 'home' | 'quiz' | 'result' | 'review';
@@ -104,8 +104,8 @@ export function TopBar({ mode, onLogout, onExitQuiz, onNavigateSection }: TopBar
               onClick={onLogout}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#0B1F3A] hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F3A]"
             >
-              <LogOut className="h-4 w-4" />
-              <span>تغيير الطالب</span>
+              <Home className="h-4 w-4" />
+              <span>الصفحة الرئيسية</span>
             </button>
           )}
 
