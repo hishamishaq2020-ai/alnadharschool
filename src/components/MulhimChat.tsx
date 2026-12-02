@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Send, Sparkles, BookOpenCheck, Compass, Loader2 } from 'lucide-react';
+import { Send, Sparkles, BookOpenCheck, Compass, Loader2, RotateCcw } from 'lucide-react';
 import type { ChatMessage, QuizAttempt, StudentProfile } from '../types';
 import { buildHistorySummaryForMulhim } from '../utils/storage';
 
@@ -10,18 +10,23 @@ interface MulhimChatProps {
   onConsumePendingAnalysis: () => void;
 }
 
+interface UiChatMessage extends ChatMessage {
+  isError?: boolean;
+  retryPrompt?: string;
+}
+
 export function MulhimChat({
   student,
   attempts,
   pendingMistakeAnalysis,
   onConsumePendingAnalysis,
 }: MulhimChatProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
+  const [messages, setMessages] = useState<UiChatMessage[]>(() => [
     {
       id: 'welcome-mulhim',
       role: 'model',
       timestamp: Date.now(),
-      text: `أهلاً بك يا ${student.name} (${student.grade} / شعبة ${student.section})! أنا مُلهم، المساعد الذكي الخاص بمركز مصادر التعلم بمدرسة أحمد بن النظر. يمكنك أن تسألني في أي درس من موادك الدراسية، أو تطلب مني تحليل نتائجك السابقة ومساعدتك للوصول إلى 23 نقطة فأكثر.`,
+      text: `أهلاً وسهلاً بك يا صديقي ${student.name} (${student.grade} / شعبة ${student.section})! أنا مُلهم، صديقك والمساعد الذكي بمركز مصادر التعلم بمدرسة أحمد بن النظر. يمكنك الدردشة معي في أي وقت، أو طرح أي سؤال سهل أو صعب في المنهج العُماني أو في أي موضوع علمي وثقافي، وسأكون معك خطوة بخطوة!`,
     },
   ]);
   const [input, setInput] = useState('');
@@ -32,71 +37,70 @@ export function MulhimChat({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [messages, isLoading]);
 
-  const buildLocalFallbackReply = (userPrompt: string): string => {
-    const latest = attempts[0];
-    if (
-      latest &&
-      latest.wrongAnswers.length > 0 &&
-      (userPrompt.includes('أخطائ') || userPrompt.includes('تحليل') || userPrompt.includes('أدائ'))
-    ) {
-      const sample = latest.wrongAnswers.slice(0, 4);
-      const breakdown = sample
-        .map(
-          (w, i) =>
-            `${i + 1}. في محور (${w.topic}):\n   - السؤال: ${w.question}\n   - الإجابة الصحيحة: ${w.options[w.correctIndex]}\n   - طريقة إيجاد الجواب: ${w.explanation}`
-        )
-        .join('\n\n');
-      return `يا ${student.name}، أنا مُلهم، المساعد الذكي الخاص بمركز مصادر التعلم بمدرسة أحمد بن النظر. إليك تحليلاً لمحاولتك الأخيرة في مادة ${latest.subjectName} (${latest.score}/${latest.total}):\n\nأبرز النقاط التي تحتاج مراجعة:\n${breakdown}\n\nنصيحتي لك: راجع هذه المحاور جيداً قبل إعادة التحدي، وأنت قريب جداً من تحقيق 23 نقطة فأكثر!`;
-    }
-
-    if (attempts.length > 0) {
-      const avg = Math.round(
-        attempts.reduce((acc, a) => acc + (a.score / a.total) * 25, 0) / attempts.length
-      );
-      const best = Math.max(...attempts.map((a) => a.score));
-      return `مرحباً يا ${student.name}! أنا مُلهم، المساعد الذكي الخاص بمركز مصادر التعلم بمدرسة أحمد بن النظر. سجلك الحالي يظهر ${attempts.length} محاولات بمتوسط ${avg}/25 وأعلى درجة ${best}/25. للرد المفصل على سؤالك المباشر، تأكد من اتصال الإنترنت وتوفر خدمة الخادم، ويمكنك أيضاً مراجعة خطوات الحل التفصيلية من صفحة مراجعة الإجابات بعد كل اختبار.`;
-    }
-
-    return `أهلاً يا ${student.name}! أنا مُلهم، المساعد الذكي الخاص بمركز مصادر التعلم بمدرسة أحمد بن النظر. تعذّر الاتصال مؤقتاً، لكنني أنصحك بالبدء باختبار أحد المواد الثماني أولاً، وسأقوم بتحليل أدائك ونقاط قوتك وضعفك فور انتهائك.`;
-  };
-
-  const sendMessage = async (textToSend: string) => {
+  const sendMessage = async (textToSend: string, options?: { skipAppendUser?: boolean }) => {
     const trimmed = textToSend.trim();
     if (!trimmed || isLoading) return;
 
-    const userMsg: ChatMessage = {
-      id: `u_${Date.now()}`,
-      role: 'user',
-      text: trimmed,
-      timestamp: Date.now(),
-    };
+    let nextHistory = messages.filter((m) => !m.isError);
+    if (!options?.skipAppendUser) {
+      const userMsg: UiChatMessage = {
+        id: `u_${Date.now()}`,
+        role: 'user',
+        text: trimmed,
+        timestamp: Date.now(),
+      };
+      nextHistory = [...nextHistory, userMsg];
+      setMessages(nextHistory);
+      setInput('');
+    } else {
+      setMessages(nextHistory);
+    }
 
-    const nextHistory = [...messages, userMsg];
-    setMessages(nextHistory);
-    setInput('');
     setIsLoading(true);
 
     try {
+      const apiMessages = nextHistory
+        .filter((m) => m.id !== 'welcome-mulhim' && !m.isError)
+        .slice(-14)
+        .map((m) => ({
+          role: m.role,
+          text: m.text,
+        }));
+
       const res = await fetch('/api/mulhima/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           student,
           historySummary: buildHistorySummaryForMulhim(attempts),
-          messages: nextHistory.slice(-12).map((m) => ({
-            role: m.role,
-            text: m.text,
-          })),
+          messages: apiMessages,
         }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.reply) {
-        throw new Error(data.error || 'تعذر الحصول على رد');
+        if (data?.code === 'API_KEY_MISSING') {
+          throw new Error(
+            'خدمة الذكاء الاصطناعي غير مفعّلة على الخادم حالياً. يرجى التأكد من إضافة GEMINI_API_KEY في لوحة الإعدادات (Settings > Secrets).'
+          );
+        }
+        if (data?.code === 'MODEL_BUSY' || res.status === 503) {
+          throw new Error(
+            data?.error ||
+              'يشهد خادم الذكاء الاصطناعي ضغطاً مرتفعاً مؤقتاً حالياً، يرجى الضغط على «إعادة المحاولة» بعد لحظات.'
+          );
+        }
+        if (data?.code === 'QUOTA_EXCEEDED' || res.status === 429) {
+          throw new Error(
+            data?.error ||
+              'تم بلوغ الحد المؤقت للطلبات في الخادم، يرجى الانتظار لحظات ثم إعادة المحاولة.'
+          );
+        }
+        throw new Error(data?.error || 'تعذر الحصول على رد من خادم الذكاء الاصطناعي حالياً.');
       }
 
       setMessages((prev) => [
-        ...prev,
+        ...prev.filter((m) => !m.isError),
         {
           id: `m_${Date.now()}`,
           role: 'model',
@@ -104,15 +108,20 @@ export function MulhimChat({
           timestamp: Date.now(),
         },
       ]);
-    } catch {
-      const fallbackText = buildLocalFallbackReply(trimmed);
+    } catch (err: unknown) {
+      const errMsg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'حدث خطأ مؤقت أثناء التواصل مع خادم الذكاء الاصطناعي، يرجى إعادة المحاولة.';
       setMessages((prev) => [
-        ...prev,
+        ...prev.filter((m) => !m.isError),
         {
-          id: `m_${Date.now()}`,
+          id: `err_${Date.now()}`,
           role: 'model',
-          text: fallbackText,
+          text: errMsg,
           timestamp: Date.now(),
+          isError: true,
+          retryPrompt: trimmed,
         },
       ]);
     } finally {
@@ -164,7 +173,7 @@ export function MulhimChat({
               مُلهم - المساعد الذكي الخاص بمركز مصادر التعلم بمدرسة أحمد بن النظر
             </h2>
             <p className="text-xs text-slate-300">
-              تحليل الأداء الدراسي · شرح المفاهيم الصعبة · مراجعة أخطاء الاختبارات السابقة
+              صديقك الذكي في المنصة · دردشة حرة · شرح المفاهيم الصعبة · تحليل نتائجك
             </p>
           </div>
         </div>
@@ -180,7 +189,7 @@ export function MulhimChat({
           type="button"
           onClick={() =>
             void sendMessage(
-              `حلّل أدائي في اختباراتي السابقة وحدد لي نقاط القوة ونقاط الضعف وخطة للوصول إلى 23 نقطة فأكثر.`
+              `حلّل أدائي في اختباراتي السابقة وحدد لي نقاط القوة ونقاط الضعف وخطة للوصول إلى 23 إجابة صحيحة فأكثر.`
             )
           }
           disabled={isLoading}
@@ -215,13 +224,30 @@ export function MulhimChat({
                 className={`max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                   isUser
                     ? 'bg-[#0B1F3A] text-white rounded-tr-sm'
-                    : 'bg-white border border-slate-200 text-slate-800 rounded-tl-sm shadow-xs'
+                    : msg.isError
+                      ? 'bg-amber-50 border border-amber-300 text-amber-950 rounded-tl-sm shadow-xs'
+                      : 'bg-white border border-slate-200 text-slate-800 rounded-tl-sm shadow-xs'
                 }`}
               >
                 <div className="mb-1 text-[11px] font-semibold opacity-75">
-                  {isUser ? student.name : 'مُلهم · المساعد الذكي'}
+                  {isUser ? student.name : 'مُلهم · صديقك الذكي'}
                 </div>
                 <div>{msg.text}</div>
+                {msg.isError && msg.retryPrompt && (
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() =>
+                        void sendMessage(msg.retryPrompt!, { skipAppendUser: true })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1F3A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#132B4D] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>إعادة المحاولة</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           );
@@ -231,7 +257,7 @@ export function MulhimChat({
           <div className="flex justify-end">
             <div className="inline-flex items-center gap-2 rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 text-xs font-medium text-slate-600 shadow-xs">
               <Loader2 className="h-4 w-4 animate-spin text-amber-600" />
-              <span>مُلهم يحلّل سؤالك ويُعدّ الشرح...</span>
+              <span>مُلهم يكتب رده الآن...</span>
             </div>
           </div>
         )}
@@ -247,7 +273,7 @@ export function MulhimChat({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={`اسأل مُلهم أي سؤال دراسي في ${student.grade}...`}
+          placeholder={`دردش مع صديقك مُلهم أو اسأله أي سؤال في ${student.grade} أو خارجها...`}
           disabled={isLoading}
           className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#0B1F3A] focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
         />

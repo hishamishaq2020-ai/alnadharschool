@@ -88,8 +88,8 @@ export function ResultScreen({
               </p>
               <p className="font-display text-xl sm:text-2xl font-bold leading-relaxed text-[#0B1F3A]">
                 تهانينا للطالب المبدع: {student.name} - الصف: {student.grade} / {student.section}،
-                لقد اجتزت تحدي مادة {attempt.subjectName} الصعب بنجاح وحصلت على {attempt.score} من{' '}
-                {attempt.total}!
+                لقد أجبت على {attempt.score} سؤالاً صحيحاً من أصل {attempt.total} في تحدي مادة{' '}
+                {attempt.subjectName} وربحت جائزة من مركز مصادر التعلم!
               </p>
             </div>
 
@@ -203,9 +203,9 @@ export function ResultScreen({
             </span>
           </div>
           <p className="text-base text-slate-700 leading-relaxed pt-2">
-            محاولة طموحة يا {student.name}! الحد الأدنى للفوز بجوائز مركز مصادر التعلم هو{' '}
-            <strong className="font-extrabold text-amber-700">23 نقطة فأكثر</strong>؛ راجع
-            إجاباتك وطريقة الحل بالتفصيل أو استعن بالمساعد الذكي مُلهم لتصل إلى منصة التتويج.
+            محاولة طموحة يا {student.name}! شرط الفوز بجائزة من مركز مصادر التعلم هو الإجابة عن{' '}
+            <strong className="font-extrabold text-amber-700">23 سؤالاً صحيحاً على الأقل</strong>؛
+            راجع إجاباتك وطريقة الحل بالتفصيل أو استعن بالمساعد الذكي مُلهم لتصل إلى منصة التتويج.
           </p>
         </div>
 

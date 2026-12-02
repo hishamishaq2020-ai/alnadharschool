@@ -114,7 +114,7 @@ export function HomeDashboard({
             </p>
           </div>
           <div className="text-xs font-medium text-slate-500">
-            8 مواد دراسية · حد الفوز 23 / 25
+            8 مواد دراسية · شرط الفوز 23 إجابة صحيحة من 25
           </div>
         </div>
 
@@ -154,7 +154,7 @@ export function HomeDashboard({
                 </div>
 
                 <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#0B1F3A]">
-                  <span>25 سؤالاً · 20 ثانية للسؤال</span>
+                  <span>25 سؤالاً · 50 ثانية للسؤال</span>
                   <span className="inline-flex items-center gap-1 text-amber-700 group-hover:-translate-x-0.5 transition-transform">
                     <span>ابدأ التحدي</span>
                     <ArrowLeft className="h-3.5 w-3.5" />
@@ -211,7 +211,7 @@ export function HomeDashboard({
                           <span>{getAwardTitle(att.awardTier)}</span>
                         </span>
                       ) : (
-                        <span className="text-slate-500">محاولة تدريبية (الحد الأدنى 23)</span>
+                        <span className="text-slate-500">محاولة تدريبية (شرط الفوز 23 إجابة صحيحة)</span>
                       )}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs font-bold text-[#0B1F3A] tabular-nums">

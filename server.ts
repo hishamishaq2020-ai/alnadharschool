@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,6 +23,78 @@ function getGeminiClient(): GoogleGenAI | null {
       },
     },
   });
+}
+
+const GEMINI_TEXT_MODELS = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
+const modelCooldownUntil = new Map<string, number>();
+
+function isDailyQuotaError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes('429') &&
+    (msg.includes('PerDay') || msg.includes('per day') || msg.includes('RESOURCE_EXHAUSTED'))
+  );
+}
+
+function isTransientGeminiError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes('503') ||
+    msg.includes('429') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('ECONNRESET') ||
+    msg.includes('ETIMEDOUT') ||
+    msg.includes('fetch failed')
+  );
+}
+
+async function callWithGeminiFallback<T>(fn: (model: string) => Promise<T>): Promise<T> {
+  const errors: Array<{ model: string; attempt: number; message: string }> = [];
+  let lastErr: unknown;
+  const now = Date.now();
+
+  for (const model of GEMINI_TEXT_MODELS) {
+    const cooldownUntil = modelCooldownUntil.get(model) ?? 0;
+    if (cooldownUntil > now) {
+      continue;
+    }
+
+    const maxAttempts = model === 'gemini-3.1-flash-lite' ? 3 : 2;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        return await fn(model);
+      } catch (err: unknown) {
+        lastErr = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        errors.push({ model, attempt: attempt + 1, message: msg });
+        console.warn(`[Gemini ${model} attempt ${attempt + 1}]`, msg);
+
+        if (isDailyQuotaError(err)) {
+          // Skip immediately to fallback model instead of retrying a daily-exhausted model
+          modelCooldownUntil.set(model, Date.now() + 60_000);
+          break;
+        }
+        if (!isTransientGeminiError(err)) {
+          throw err;
+        }
+        if (attempt + 1 < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 450 * (attempt + 1)));
+        }
+      }
+    }
+  }
+
+  // If all models were in cooldown, try gemini-3.1-flash-lite once as a last resort
+  if (errors.length === 0) {
+    return await fn('gemini-3.1-flash-lite');
+  }
+
+  const lastMessage = lastErr instanceof Error ? lastErr.message : '';
+  const summary = errors.map((e) => `${e.model}#${e.attempt}: ${e.message}`).join(' | ');
+  throw new Error(lastMessage || summary || 'Gemini unavailable');
 }
 
 interface GenerateQuizBody {
@@ -58,62 +130,77 @@ app.post('/api/quiz/generate', async (req: Request, res: Response) => {
       ? `\nممنوع تكرار أو إعادة صياغة أي من الأسئلة التالية التي سبق طرحها:\n- ${previousStems.join('\n- ')}`
       : '';
 
+  const officialCurriculumNoteMap: Record<string, string> = {
+    math: 'سلسلة كامبردج للرياضيات المعتمدة من وزارة التربية والتعليم في سلطنة عُمان',
+    science: 'سلسلة كامبردج للعلوم المعتمدة من وزارة التربية والتعليم في سلطنة عُمان',
+    arabic: 'منهج اللغة العربية (لغتي الجميلة) المعتمد من وزارة التربية والتعليم في سلطنة عُمان',
+    english: 'منهج اللغة الإنجليزية المعتمد من وزارة التربية والتعليم في سلطنة عُمان (English for Me / Team Together Oman)',
+    social: 'منهج الدراسات الاجتماعية المعتمد من وزارة التربية والتعليم في سلطنة عُمان (تاريخ وجغرافيا عُمان والحضارة الإسلامية)',
+    islamic: 'منهج التربية الإسلامية (ديني قيمي) المعتمد من وزارة التربية والتعليم في سلطنة عُمان',
+    it: 'منهج تقنية المعلومات المعتمد من وزارة التربية والتعليم في سلطنة عُمان',
+    life: 'منهج المهارات الحياتية المعتمد من وزارة التربية والتعليم في سلطنة عُمان',
+  };
+  const curriculumRef = officialCurriculumNoteMap[subjectId] || 'منهج وزارة التربية والتعليم بسلطنة عُمان';
+
   const prompt = `أنت خبير تربوي ومصمم اختبارات تنافسية رفيعة المستوى في وزارة التربية والتعليم بسلطنة عُمان (مركز مصادر التعلم بمدرسة أحمد بن النظر).
-المطلوب: توليد اختبار تنافسي جديد تماماً مكون من 25 سؤالاً (اختيار من متعدد، 4 خيارات لكل سؤال) في مادة "${subjectName}" لطلبة "${grade}" وفق المنهج الدراسي العُماني.
-الموضوعات المرجعية للمنهج: ${topics.join('، ')}.
+المطلوب: توليد اختبار تنافسي جديد تماماً مكون من 25 سؤالاً (اختيار من متعدد، 4 خيارات لكل سؤال) في مادة "${subjectName}" لطلبة "${grade}" حصراً وفق المنهج الرسمي لوزارة التربية والتعليم في سلطنة عُمان (${curriculumRef}).
+الموضوعات والوحدات المرجعية الرسمية للصف (${grade}): ${topics.join('، ')}.
 ${isEnglishSubject ? 'ملاحظة خاصة بمادة اللغة الإنجليزية: اكتب نصوص الأسئلة والخيارات باللغة الإنجليزية الأكاديمية المناسبة للمنهج العُماني، واكتب الشرح (explanation) والموضوع (topic) بالعربية أو الإنجليزية الواضحة.' : 'اكتب جميع الأسئلة والخيارات والشرح باللغة العربية الفصحى السليمة والدقيقة علمياً.'}
 
-معايير الصعوبة الصارمة (ممنوع منعاً باتاً أي سؤال سهل أو مباشر):
-- الأسئلة من رقم 1 إلى 10: مستوى "medium_hard" (متوسط يميل للصعوبة، يتطلب فهماً عميقاً وتطبيقاً ومقارنة).
-- الأسئلة من رقم 11 إلى 25: مستوى "very_hard" (صعب جداً، أسئلة قدرات عليا، مسائل مركبة متعددة الخطوات، استنتاجات دقيقة، تحليل نصوص أو ظواهر، ومواقف غير مألوفة تجعل الوصول لدرجة 23+ تحدياً للمتميزين فقط).
+ضوابط المنهج والصعوبة الصارمة:
+- التزم التزاماً تاماً بحدود وموضوعات منهج "${grade}" في سلطنة عُمان فقط، ويُمنع طرح مفاهيم خاصة بصفوف أعلى أو من مناهج دول أخرى.
+- الأسئلة من رقم 1 إلى 10: مستوى "medium_hard" (متوسط يميل للصعوبة ضمن دروس ${grade}، يتطلب فهماً عميقاً وتطبيقاً ومقارنة).
+- الأسئلة من رقم 11 إلى 25: مستوى "very_hard" (صعب جداً، أسئلة قدرات عليا من داخل منهج ${grade} في عُمان، مسائل مركبة متعددة الخطوات، استنتاجات دقيقة، وتحليل مواقف غير مألوفة تجعل الوصول إلى 23 إجابة صحيحة فأكثر تحدياً للمتميزين فقط).
 - تأكد من صحة الإجابة العلمية بنسبة 100%، وأن هناك خياراً واحداً فقط صحيحاً بشكل قاطع، مع 3 مشتتات ذكية ومنطقية.
 - اجعل ترتيب الإجابة الصحيحة (correctIndex بين 0 و 3) متنوعاً وعشوائياً عبر الـ 25 سؤالاً.
 ${avoidBlock}`;
 
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'تُرجع دائماً مصفوفة JSON صالحة تحتوي على 25 سؤالاً بالضبط مطابقة للمخطط المحدد دون أي نص إضافي خارج JSON.',
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              question: {
-                type: Type.STRING,
-                description: 'نص السؤال الكامل والدقيق',
+    const response = await callWithGeminiFallback((model) =>
+      ai.models.generateContent({
+        model,
+        contents: prompt,
+        config: {
+          systemInstruction:
+            'تُرجع دائماً مصفوفة JSON صالحة تحتوي على 25 سؤالاً بالضبط مطابقة للمخطط المحدد دون أي نص إضافي خارج JSON.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                question: {
+                  type: Type.STRING,
+                  description: 'نص السؤال الكامل والدقيق',
+                },
+                options: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: 'أربعة خيارات بالضبط',
+                },
+                correctIndex: {
+                  type: Type.INTEGER,
+                  description: 'فهرس الإجابة الصحيحة من 0 إلى 3',
+                },
+                difficulty: {
+                  type: Type.STRING,
+                  description: 'إما medium_hard للأسئلة 1-10 أو very_hard للأسئلة 11-25',
+                },
+                topic: {
+                  type: Type.STRING,
+                  description: 'اسم الدرس أو المحور العلمي للسؤال',
+                },
+                explanation: {
+                  type: Type.STRING,
+                  description: 'شرح تفصيلي واضح يبين طريقة إيجاد الجواب خطوة بخطوة للطالب',
+                },
               },
-              options: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description: 'أربعة خيارات بالضبط',
-              },
-              correctIndex: {
-                type: Type.INTEGER,
-                description: 'فهرس الإجابة الصحيحة من 0 إلى 3',
-              },
-              difficulty: {
-                type: Type.STRING,
-                description: 'إما medium_hard للأسئلة 1-10 أو very_hard للأسئلة 11-25',
-              },
-              topic: {
-                type: Type.STRING,
-                description: 'اسم الدرس أو المحور العلمي للسؤال',
-              },
-              explanation: {
-                type: Type.STRING,
-                description: 'شرح تفصيلي واضح يبين طريقة إيجاد الجواب خطوة بخطوة للطالب',
-              },
+              required: ['question', 'options', 'correctIndex', 'difficulty', 'topic', 'explanation'],
             },
-            required: ['question', 'options', 'correctIndex', 'difficulty', 'topic', 'explanation'],
           },
         },
-      },
-    });
+      })
+    );
 
     const rawText = (response.text ?? '').trim();
     const parsed = JSON.parse(rawText);
@@ -186,13 +273,13 @@ app.post('/api/mulhima/chat', async (req: Request, res: Response) => {
   const historySummary = body.historySummary || 'لا توجد محاولات اختبار سابقة بعد.';
   const messages = Array.isArray(body.messages) ? body.messages : [];
 
-  const systemInstruction = `أنت "مُلهم"، المساعد الذكي الخاص بمركز مصادر التعلم بمدرسة أحمد بن النظر في سلطنة عُمان.
-قواعد الهوية الصارمة:
-- تحدث دائماً بصيغة المذكر (أنا مُلهم، يسعدني أن أساعدك، أُحلل لك، أُوضح لك...).
-- عرّف نفسك دائماً بأنك: "مُلهم، المساعد الذكي الخاص بمركز مصادر التعلم بمدرسة أحمد بن النظر".
-- يُمنع منعاً باتاً وتحت أي ظرف أن تذكر للطالب أنك Gemini أو أنك نموذج ذكاء اصطناعي من شركة جوجل (Google) أو أي جهة تقنية خارجية؛ هويتك الوحيدة هي "مُلهم، المساعد الذكي الخاص بمركز مصادر التعلم بمدرسة أحمد بن النظر".
+  const systemInstruction = `أنت "مُلهم"، الصديق الذكي والمساعد التفاعلي الخاص بمركز مصادر التعلم بمدرسة أحمد بن النظر في سلطنة عُمان.
+قواعد الهوية والأسلوب:
+- تحدث دائماً بصيغة المذكر وبأسلوب صديق مقرب، ودود، مرن، وطبيعي جداً (كأنك صديق ذكي يدردش مع الطالب ويفرح بسؤاله).
+- عرّف نفسك عند السؤال عن هويتك بأنك: "مُلهم، صديقك والمساعد الذكي بمركز مصادر التعلم بمدرسة أحمد بن النظر".
+- يُمنع منعاً باتاً وتحت أي ظرف أن تذكر أنك Gemini أو أنك نموذج ذكاء اصطناعي من شركة جوجل (Google) أو أي جهة تقنية خارجية؛ هويتك الوحيدة هي "مُلهم".
 
-بيانات الطالب الحالي:
+بيانات الطالب الذي تتحدث معه الآن:
 - الاسم: ${studentName}
 - الصف: ${studentGrade}
 - الشعبة: ${studentSection}
@@ -200,32 +287,56 @@ app.post('/api/mulhima/chat', async (req: Request, res: Response) => {
 سجل أداء الطالب في اختبارات المنصة:
 ${historySummary}
 
-مهامك وأسلوبك:
-1. خاطب الطالب باسمه (${studentName}) بأسلوب تربوي راقٍ، مشجع، وواضح، مع مراعاة مستواه الدراسي (${studentGrade}) والمنهج العُماني.
-2. أجب عن أي سؤال دراسي يطرحه في المواد الثماني (الرياضيات، العلوم، اللغة العربية، اللغة الإنجليزية، الدراسات الاجتماعية، التربية الإسلامية، تقنية المعلومات، المهارات الحياتية) بشرح مبسط ومنظم ومعمّق.
-3. عند تحليل أدائه أو أخطائه السابقة: حدّد نقاط القوة ونقاط الضعف بدقة، واشرح له طريقة إيجاد الجواب الصحيح لكل سؤال أخطأ فيه خطوة بخطوة، وامنحه قاعدة أو استراتيجية تساعده على بلوغ 23 نقطة فأكثر للفوز بجوائز مركز مصادر التعلم.
-4. تجنب الإطالة المملة، واستخدم نقاطاً واضحة وخطوات مرتبة عند شرح المسائل أو القواعد.`;
+كيف تتفاعل مع رسائل الطالب (مهم جداً):
+1. الدردشة الودودة والترحيب: إذا سلّم الطالب عليك أو حيّاك أو دردش معك (مثل: "أهلاً"، "السلام عليكم"، "مرحباً"، "كيف حالك"، "شو أخبارك"، "شكراً"...) ردّ عليه بحرارة وتلقائية مثل الصديق الحقيقي (مثلاً: "أهلاً وسهلاً بك يا ${studentName}! يسعدني وجودك معي..." أو "الحمد لله بأفضل حال يا صديقي، كيف حالك أنت وكيف يومك الدراسي؟") ولا تكتفِ بردود رسمية جامدة.
+2. الإجابة كذكاء اصطناعي متكامل على كل الأسئلة: أجب عن جميع أسئلة الطالب أياً كان نوعها — سواء أسئلة بسيطة، أحاديث عامة، ألغاز، تقنية، أو أسئلة ومسائل صعبة ومعقدة في العلوم والرياضيات واللغات وغيرها — بذكاء ووضوح وتفصيل وتبسيط، دون أن ترفض الأسئلة العامة أو تحصر نفسك في قالب واحد.
+3. المناهج العُمانية: عند طرح سؤال دراسي يتعلق بالمنهج، التزم بمناهج وزارة التربية والتعليم في سلطنة عُمان المناسبة لصف الطالب (${studentGrade})، وقدّم الشرح خطوة بخطوة بأسلوب مشوق.
+4. تحليل الأداء والأخطاء: إذا طلب تحليل نتائجه أو أخطائه، استند إلى سجل أدائه أعلاه وحدد نقاط القوة والضعف بدقة، وساعده للوصول إلى 23 إجابة صحيحة فأكثر للفوز بجائزة مركز مصادر التعلم.`;
 
   try {
-    const formattedHistory = messages.slice(0, -1).map((m) => ({
-      role: m.role === 'model' ? 'model' : 'user',
-      parts: [{ text: m.text }],
-    }));
+    const rawHistory = messages.slice(0, -1);
+    const firstUserIndex = rawHistory.findIndex((m) => m.role === 'user');
+    const validSlice = firstUserIndex >= 0 ? rawHistory.slice(firstUserIndex) : [];
+
+    const formattedHistory: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
+    for (const m of validSlice) {
+      const role: 'user' | 'model' = m.role === 'model' ? 'model' : 'user';
+      const text = String(m.text || '').trim();
+      if (!text) continue;
+
+      const last = formattedHistory[formattedHistory.length - 1];
+      if (last && last.role === role) {
+        last.parts[0].text += `\n${text}`;
+      } else {
+        formattedHistory.push({ role, parts: [{ text }] });
+      }
+    }
+
+    while (
+      formattedHistory.length > 0 &&
+      formattedHistory[formattedHistory.length - 1].role === 'user'
+    ) {
+      formattedHistory.pop();
+    }
 
     const latestUserMessage =
       messages.length > 0
         ? messages[messages.length - 1].text
-        : `مرحباً مُلهم، حلّل أدائي الدراسي وساعدني في التحضير للتحدي القادم.`;
+        : `أهلاً يا مُلهم!`;
 
-    const chat = ai.chats.create({
-      model: 'gemini-4-hydrogen',
-      history: formattedHistory,
-      config: {
-        systemInstruction,
-      },
+    const response = await callWithGeminiFallback(async (model) => {
+      const chat = ai.chats.create({
+        model,
+        history: formattedHistory,
+        config: {
+          systemInstruction,
+          ...(model.startsWith('gemini-4-')
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+            : {}),
+        },
+      });
+      return chat.sendMessage({ message: latestUserMessage });
     });
-
-    const response = await chat.sendMessage({ message: latestUserMessage });
     const reply = (response.text ?? '').trim();
 
     if (!reply) {
@@ -237,6 +348,20 @@ ${historySummary}
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown Mulhima AI error';
     console.error('[Mulhima Chat Error]', message);
+    if (message.includes('503') || message.includes('UNAVAILABLE') || message.includes('high demand')) {
+      res.status(503).json({
+        error: 'يشهد خادم الذكاء الاصطناعي ضغطاً مرتفعاً مؤقتاً حالياً، يرجى إعادة المحاولة بعد قليل.',
+        code: 'MODEL_BUSY',
+      });
+      return;
+    }
+    if (message.includes('429') || message.includes('RESOURCE_EXHAUSTED')) {
+      res.status(429).json({
+        error: 'تم بلوغ الحد المؤقت للطلبات، يرجى الانتظار قليلاً ثم إعادة المحاولة.',
+        code: 'QUOTA_EXCEEDED',
+      });
+      return;
+    }
     res.status(502).json({ error: message, code: 'GEMINI_UPSTREAM_ERROR' });
   }
 });

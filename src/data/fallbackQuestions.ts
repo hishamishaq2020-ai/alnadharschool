@@ -3,8 +3,20 @@ import { MATH_BANK, SCIENCE_BANK } from './bank/mathScienceBank';
 import { ARABIC_BANK, ENGLISH_BANK } from './bank/languagesBank';
 import { SOCIAL_BANK, ISLAMIC_BANK } from './bank/humanitiesBank';
 import { IT_BANK, LIFE_BANK } from './bank/techLifeBank';
+import {
+  JUNIOR_ARABIC_BANK,
+  JUNIOR_ENGLISH_BANK,
+  JUNIOR_MATH_BANK,
+  JUNIOR_SCIENCE_BANK,
+} from './bank/juniorStemLangBank';
+import {
+  JUNIOR_ISLAMIC_BANK,
+  JUNIOR_IT_BANK,
+  JUNIOR_LIFE_BANK,
+  JUNIOR_SOCIAL_BANK,
+} from './bank/juniorHumanitiesTechBank';
 
-const BANK_BY_SUBJECT: Record<SubjectId, Omit<QuizQuestion, 'id'>[]> = {
+const SENIOR_BANK_BY_SUBJECT: Record<SubjectId, Omit<QuizQuestion, 'id'>[]> = {
   math: MATH_BANK,
   science: SCIENCE_BANK,
   arabic: ARABIC_BANK,
@@ -14,6 +26,23 @@ const BANK_BY_SUBJECT: Record<SubjectId, Omit<QuizQuestion, 'id'>[]> = {
   it: IT_BANK,
   life: LIFE_BANK,
 };
+
+const JUNIOR_BANK_BY_SUBJECT: Record<SubjectId, Omit<QuizQuestion, 'id'>[]> = {
+  math: JUNIOR_MATH_BANK,
+  science: JUNIOR_SCIENCE_BANK,
+  arabic: JUNIOR_ARABIC_BANK,
+  english: JUNIOR_ENGLISH_BANK,
+  social: JUNIOR_SOCIAL_BANK,
+  islamic: JUNIOR_ISLAMIC_BANK,
+  it: JUNIOR_IT_BANK,
+  life: JUNIOR_LIFE_BANK,
+};
+
+const JUNIOR_GRADES: ReadonlySet<GradeLevel> = new Set([
+  'الصف الخامس',
+  'الصف السادس',
+  'الصف السابع',
+]);
 
 function shuffleArray<T>(arr: T[]): T[] {
   const copy = [...arr];
@@ -45,10 +74,11 @@ function shuffleQuestionOptions(item: Omit<QuizQuestion, 'id'>, index: number): 
 
 export function buildFallbackQuiz(
   subjectId: SubjectId,
-  _grade: GradeLevel,
+  grade: GradeLevel,
   previousStems: string[]
 ): QuizQuestion[] {
-  const fullBank = BANK_BY_SUBJECT[subjectId] || MATH_BANK;
+  const bankMap = JUNIOR_GRADES.has(grade) ? JUNIOR_BANK_BY_SUBJECT : SENIOR_BANK_BY_SUBJECT;
+  const fullBank = bankMap[subjectId] || SENIOR_BANK_BY_SUBJECT[subjectId] || MATH_BANK;
   const recentSet = new Set(previousStems.slice(-15));
 
   const mediumPool = fullBank.filter((q) => q.difficulty === 'medium_hard');
