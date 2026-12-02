@@ -122,7 +122,10 @@ export function ReviewAnswersScreen({
         ) : (
           filteredReviews.map(({ item, number }) => {
             const isCorrect = item.selectedIndex === item.correctIndex;
-            const studentOptionText = item.options[item.selectedIndex] ?? '—';
+            const studentOptionText =
+              item.selectedIndex !== null && item.selectedIndex >= 0
+                ? (item.options[item.selectedIndex] ?? '—')
+                : 'انتهى الوقت دون إجابة';
             const correctOptionText = item.options[item.correctIndex] ?? '—';
 
             return (

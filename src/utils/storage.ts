@@ -1,4 +1,5 @@
 import type { QuizAttempt, StudentProfile, SubjectId } from '../types';
+import { GRADES } from '../data/subjects';
 
 const STUDENT_KEY = 'abn_lrc_student_v1';
 const ATTEMPTS_KEY = 'abn_lrc_attempts_v1';
@@ -9,7 +10,13 @@ export function loadStudentProfile(): StudentProfile | null {
     const raw = localStorage.getItem(STUDENT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StudentProfile;
-    if (parsed && parsed.name && parsed.grade && parsed.section) {
+    if (
+      parsed &&
+      parsed.name &&
+      parsed.grade &&
+      GRADES.includes(parsed.grade) &&
+      parsed.section
+    ) {
       return parsed;
     }
     return null;

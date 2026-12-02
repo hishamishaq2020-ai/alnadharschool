@@ -16,7 +16,7 @@ export function TopBar({ mode, onLogout, onExitQuiz, onNavigateSection }: TopBar
           <div className="relative h-11 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white p-0.5">
             <img
               src="/assets/aistudio/image_f3c8f827_341f4b09.jpg"
-              alt="شعار مدرسة أحمد بن النظر للتعليم الأساسي 8-10"
+              alt="شعار مدرسة أحمد بن النظر للتعليم الأساسي 5-10"
               className="h-full w-full object-contain"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
@@ -64,7 +64,7 @@ export function TopBar({ mode, onLogout, onExitQuiz, onNavigateSection }: TopBar
             aria-label="معلومات المنصة"
             className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
           >
-            <span className="whitespace-nowrap shrink-0">مدرسة أحمد بن نظر (8-10)</span>
+            <span className="whitespace-nowrap shrink-0">مدرسة أحمد بن النظر (5-10)</span>
             <span aria-hidden="true" className="text-slate-300">·</span>
             <span className="whitespace-nowrap shrink-0">مركز مصادر التعلم</span>
             <span aria-hidden="true" className="text-slate-300">·</span>

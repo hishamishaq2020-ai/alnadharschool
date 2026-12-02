@@ -52,7 +52,7 @@ export function LoginScreen({ initialProfile, onLogin }: LoginScreenProps) {
               <div className="h-16 w-20 overflow-hidden rounded-xl border border-slate-200 bg-white p-1.5 shrink-0">
                 <img
                   src="/assets/aistudio/image_f3c8f827_341f4b09.jpg"
-                  alt="شعار مدرسة أحمد بن النظر للتعليم الأساسي 8-10"
+                  alt="شعار مدرسة أحمد بن النظر للتعليم الأساسي 5-10"
                   className="h-full w-full object-contain"
                 />
               </div>
@@ -61,7 +61,7 @@ export function LoginScreen({ initialProfile, onLogin }: LoginScreenProps) {
                   سلطنة عُمان · وزارة التربية والتعليم
                 </p>
                 <h1 className="font-display text-2xl font-extrabold text-[#0B1F3A]">
-                  مركز مصادر التعلم بمدرسة أحمد بن نظر
+                  مركز مصادر التعلم بمدرسة أحمد بن النظر
                 </h1>
               </div>
             </div>
@@ -173,7 +173,7 @@ export function LoginScreen({ initialProfile, onLogin }: LoginScreenProps) {
           </div>
 
           <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>الصفوف المستهدفة: 8 – 10</span>
+            <span>الصفوف المستهدفة: 5 – 10</span>
             <span className="inline-flex items-center gap-1.5 text-[#0B1F3A] font-medium">
               <ShieldCheck className="h-4 w-4 text-emerald-700" />
               <span>دخول سريع ومباشر</span>
@@ -183,20 +183,19 @@ export function LoginScreen({ initialProfile, onLogin }: LoginScreenProps) {
 
         {/* Left Column (RTL End): Architectural Showcase & Challenge Rules */}
         <section className="lg:col-span-7 flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-[#0B1F3A] text-white shadow-sm">
-          <div className="relative h-64 sm:h-80 lg:flex-1 overflow-hidden bg-[#132B4D]">
+          <div className="relative aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:min-h-[380px] lg:flex-1 overflow-hidden bg-[#132B4D]">
             <img
-              src="/src/assets/images/hero_oman_learning_1796050206292.jpg"
-              alt="مركز مصادر التعلم في مدرسة أحمد بن نظر بسلطنة عُمان"
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
+              src="/assets/aistudio/image_40b822cc_6b010ff8.jpg"
+              alt="مركز مصادر التعلم في مدرسة أحمد بن النظر بسلطنة عُمان"
+              className="h-full w-full object-cover object-center"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
               }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1F3A] via-[#0B1F3A]/55 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0B1F3A] via-[#0B1F3A]/45 to-transparent" />
             <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
               <p className="text-xs font-semibold text-amber-300 mb-2">
-                تحدي المتميزين · مركز مصادر التعلم
+                تحدي المتميزين · مركز مصادر التعلم بمدرسة أحمد بن النظر
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-extrabold leading-snug text-white">
                 تحدَّ قدراتك الأكاديمية وارتقِ إلى منصة التتويج
@@ -218,10 +217,10 @@ export function LoginScreen({ initialProfile, onLogin }: LoginScreenProps) {
             <div className="p-5 sm:p-6">
               <div className="flex items-center gap-2 text-amber-400 mb-2">
                 <Clock3 className="h-4 w-4 shrink-0" />
-                <span className="text-xs font-bold">وقت مفتوح للتركيز</span>
+                <span className="text-xs font-bold">15 ثانية لكل سؤال</span>
               </div>
               <p className="text-xs leading-relaxed text-slate-300">
-                لا يوجد مؤقت تنازلي؛ خذ وقتك في التفكير والتحليل ثم راجع خطوات الحل في النهاية.
+                مؤقت تنازلي 15 ثانية لكل سؤال مع تصحيح فوري يوضح الإجابة الصحيحة لحظياً.
               </p>
             </div>
 

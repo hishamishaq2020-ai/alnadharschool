@@ -1,4 +1,10 @@
-export type GradeLevel = 'الصف الثامن' | 'الصف التاسع' | 'الصف العاشر';
+export type GradeLevel =
+  | 'الصف الخامس'
+  | 'الصف السادس'
+  | 'الصف السابع'
+  | 'الصف الثامن'
+  | 'الصف التاسع'
+  | 'الصف العاشر';
 
 export type SectionName = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 
@@ -50,7 +56,7 @@ export interface WrongAnswerRecord {
 export interface QuestionReviewRecord {
   question: string;
   options: [string, string, string, string];
-  selectedIndex: number;
+  selectedIndex: number | null;
   correctIndex: number;
   difficulty: QuestionDifficulty;
   topic: string;

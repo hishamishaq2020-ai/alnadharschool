@@ -58,7 +58,7 @@ export function ResultScreen({
               <div className="h-24 w-32 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2">
                 <img
                   src="/assets/aistudio/image_f3c8f827_341f4b09.jpg"
-                  alt="شعار مدرسة أحمد بن النظر للتعليم الأساسي 8-10"
+                  alt="شعار مدرسة أحمد بن النظر للتعليم الأساسي 5-10"
                   className="h-full w-full object-contain"
                 />
               </div>
@@ -67,7 +67,7 @@ export function ResultScreen({
                   سلطنة عُمان · وزارة التربية والتعليم
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#0B1F3A] mt-1">
-                  مدرسة أحمد بن نظر - مركز مصادر التعلم
+                  مدرسة أحمد بن النظر - مركز مصادر التعلم
                 </h1>
               </div>
             </div>
@@ -133,7 +133,7 @@ export function ResultScreen({
 
             <div className="pt-4 flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 text-xs text-slate-500">
               <span>تاريخ الإصدار: {new Date(attempt.timestamp).toLocaleDateString('ar-OM')}</span>
-              <span>اعتماد: مركز مصادر التعلم بمدرسة أحمد بن نظر</span>
+              <span>اعتماد: مركز مصادر التعلم بمدرسة أحمد بن النظر</span>
             </div>
           </div>
         </section>

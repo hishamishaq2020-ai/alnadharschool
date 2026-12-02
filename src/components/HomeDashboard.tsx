@@ -60,13 +60,13 @@ export function HomeDashboard({
             <div className="h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-white/20 bg-white p-1.5">
               <img
                 src="/assets/aistudio/image_f3c8f827_341f4b09.jpg"
-                alt="شعار مدرسة أحمد بن النظر للتعليم الأساسي 8-10"
+                alt="شعار مدرسة أحمد بن النظر للتعليم الأساسي 5-10"
                 className="h-full w-full object-contain"
               />
             </div>
             <div className="space-y-1.5">
               <p className="text-xs font-semibold text-amber-300">
-                منصة التحدي الذكية · مركز مصادر التعلم بمدرسة أحمد بن نظر
+                منصة التحدي الذكية · مركز مصادر التعلم بمدرسة أحمد بن النظر
               </p>
               <h1 className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold leading-snug text-white">
                 مرحباً بك يا {student.name} - المقيد بالصف {student.grade} / شعبة {student.section}
@@ -154,7 +154,7 @@ export function HomeDashboard({
                 </div>
 
                 <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[#0B1F3A]">
-                  <span>25 سؤالاً · وقت مفتوح</span>
+                  <span>25 سؤالاً · 15 ثانية للسؤال</span>
                   <span className="inline-flex items-center gap-1 text-amber-700 group-hover:-translate-x-0.5 transition-transform">
                     <span>ابدأ التحدي</span>
                     <ArrowLeft className="h-3.5 w-3.5" />

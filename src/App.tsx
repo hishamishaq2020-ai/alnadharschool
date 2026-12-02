@@ -162,8 +162,8 @@ export default function App() {
 
       <footer className="no-print border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>منصة التحدي الذكية · مركز مصادر التعلم بمدرسة أحمد بن نظر</span>
-          <span>سلطنة عُمان · الصفوف (8 – 10)</span>
+          <span>منصة التحدي الذكية · مركز مصادر التعلم بمدرسة أحمد بن النظر</span>
+          <span>سلطنة عُمان · الصفوف (5 – 10)</span>
         </div>
       </footer>
     </div>
